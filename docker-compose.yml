@@ -6,7 +6,7 @@ services:
     restart: always
     build: .
     ports:
-      - "${HTTP_PORT:-3000}:3000"
+      - "7000:3000"
     links:
       - mongo
     environment:
