@@ -1,0 +1,7 @@
+{
+  "name": "indiekit-release-tools",
+  "private": true,
+  "devDependencies": {
+    "@changesets/cli": "3.1.0"
+  }
+}

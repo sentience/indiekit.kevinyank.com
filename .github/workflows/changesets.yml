@@ -1,0 +1,46 @@
+name: Changesets
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: changesets-main
+  cancel-in-progress: true
+jobs:
+  release-pr:
+    name: Maintain release PR
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: .changeset/package-lock.json
+      - run: npm ci --prefix .changeset
+      - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+        id: changesets
+        with:
+          version-script: npm run release:version
+          commit-message: Release Indiekit
+          pr-title: Release Indiekit
+          pr-draft: create
+      - name: Set GHCR release PR description
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.changesets.outputs.pr-number }}
+        shell: bash
+        run: |
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          gh api "$pr" | jq --arg intro \
+            'Merge this PR when ready to release. CI publishes the versioned container image to GHCR after merge. Once publication succeeds, use Pull and redeploy in Portainer.' '
+              .body | sub("^This PR was opened by the \\[Changesets release\\][^\n]*"; $intro) | {body: .}
+            ' | gh api --method PATCH "$pr" --input - --silent

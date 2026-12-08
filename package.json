@@ -1,10 +1,11 @@
 {
   "name": "indiekit.kevinyank.com",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Indiekit server for https://kevinyank.com",
   "main": "index.js",
   "scripts": {
-    "start": "indiekit serve"
+    "start": "indiekit serve",
+    "release:version": "./.changeset/node_modules/.bin/changeset version && node scripts/release-image.mjs --write"
   },
   "keywords": [
     "indiekit",

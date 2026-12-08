@@ -1,0 +1,11 @@
+version: 2
+updates:
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    allow:
+      - dependency-name: mongo
+    ignore:
+      - dependency-name: mongo
+        versions: ["< 4.4", ">= 4.5"]

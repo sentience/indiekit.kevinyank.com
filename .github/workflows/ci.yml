@@ -1,0 +1,127 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      release: ${{ steps.release.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Check the Compose image version
+        id: release
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          version=$(node scripts/release-image.mjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" != 'push' ]]; then
+            exit 0
+          fi
+          git cat-file -e "$BEFORE^{commit}"
+          previous_version=$(git show "$BEFORE:package.json" | jq -er .version)
+          if [[ "$previous_version" == "$version" ]]; then
+            exit 0
+          fi
+          echo 'changed=true' >> "$GITHUB_OUTPUT"
+      - name: Build and smoke-test the production Compose stack
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          docker compose --env-file .env.sample config --quiet
+          docker compose --env-file .env.sample pull mongo
+          docker build --platform linux/amd64 --tag "ghcr.io/sentience/indiekit.kevinyank.com:$VERSION" .
+          docker volume create indiekit-mongo-data
+          docker compose --env-file .env.sample up -d --pull never --wait --wait-timeout 120
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:7000/session/login
+      - name: Clean up the smoke test
+        if: always()
+        run: |
+          docker compose --env-file .env.sample down
+          docker volume rm indiekit-mongo-data
+  publish:
+    name: Publish image
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.test.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    concurrency:
+      group: publish-indiekit-${{ needs.test.outputs.version }}
+      cancel-in-progress: false
+    env:
+      IMAGE: ghcr.io/sentience/indiekit.kevinyank.com
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Sign in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Check whether the release tag already exists
+        id: registry
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          digest=$(node scripts/ghcr-manifest.mjs)
+          if [[ "$digest" == 'missing' ]]; then
+            echo 'missing=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          image="$IMAGE@$digest"
+          docker pull --platform linux/amd64 "$image"
+          revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")
+          if [[ "$revision" != "$GITHUB_SHA" ]]; then
+            echo "::error::$IMAGE:$VERSION already belongs to a different revision. Publish a new version."
+            exit 1
+          fi
+          printf 'Already published for this commit: `%s:%s`\n\nDigest: `%s`\n' "$IMAGE" "$VERSION" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          echo 'verified=true' >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish the NAS image
+        if: steps.registry.outputs.missing == 'true'
+        id: publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.IMAGE }}:${{ env.VERSION }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Show the image to deploy
+        if: steps.publish.outcome == 'success'
+        env:
+          IMAGE_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          printf 'Image to deploy: `%s:%s`\n\nDigest: `%s`\n' "$IMAGE" "$VERSION" "$IMAGE_DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag the released commit in Git
+        if: steps.publish.outcome == 'success' || steps.registry.outputs.verified == 'true'
+        run: |
+          git push origin "${GITHUB_SHA}:refs/tags/v${VERSION}"
+          printf '\nGit tag: `v%s`\n' "$VERSION" >> "$GITHUB_STEP_SUMMARY"

@@ -1,34 +1,54 @@
-version: "3.9"
+name: indiekit
 services:
   indiekit:
     container_name: indiekit-app
-    image: kyank/indiekit
+    image: ghcr.io/sentience/indiekit.kevinyank.com:1.0.1
+    platform: linux/amd64
     restart: always
-    build: .
     ports:
       - "7000:3000"
-    links:
-      - mongo
+    depends_on:
+      mongo:
+        condition: service_healthy
     environment:
-      - MONGO_URL=mongodb://$MONGO_INITDB_ROOT_USERNAME:$MONGO_INITDB_ROOT_PASSWORD@mongo
-      - PASSWORD_SECRET
-      - WEBHOOK_SECRET
-      - SECRET
-      - GITHUB_TOKEN
-      - MASTODON_ACCESS_TOKEN
-      - BLUESKY_PASSWORD
+      MONGO_URL: mongodb://${MONGO_INITDB_ROOT_USERNAME:? required}:${MONGO_INITDB_ROOT_PASSWORD:? required}@mongo
+      PASSWORD_SECRET: ${PASSWORD_SECRET:? required}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:? required}
+      SECRET: ${SECRET:? required}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:? required}
+      MASTODON_ACCESS_TOKEN: ${MASTODON_ACCESS_TOKEN:? required}
+      BLUESKY_PASSWORD: ${BLUESKY_PASSWORD:? required}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3000/.well-known/oauth-authorization-server").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   mongo:
     container_name: indiekit-mongo
-    image: mongo:4 # 5+ requires AVX instruction set not supported on Synology 1019+
+    # MongoDB 5.0+ requires AVX, which this Synology's J3455 lacks.
+    image: mongo:4.4.29@sha256:52c42cbab240b3c5b1748582cc13ef46d521ddacae002bbbda645cebed270ec0
+    platform: linux/amd64
     restart: always
     volumes:
       - indiekit-mongo-data:/data/db
     ports:
       - "27018:27017"
     environment:
-      - MONGO_INITDB_ROOT_USERNAME
-      - MONGO_INITDB_ROOT_PASSWORD
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:? required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:? required}
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongo --host mongo --quiet -u "$${MONGO_INITDB_ROOT_USERNAME}" -p "$${MONGO_INITDB_ROOT_PASSWORD}"
+          --authenticationDatabase admin --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
 
 volumes:
   indiekit-mongo-data:
     external: true
+    name: indiekit-mongo-data
