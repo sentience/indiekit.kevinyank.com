@@ -1,6 +1,6 @@
 {
   "name": "indiekit.kevinyank.com",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Indiekit server for https://kevinyank.com",
   "main": "index.js",
   "scripts": {
