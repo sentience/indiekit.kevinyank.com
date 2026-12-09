@@ -1,4 +1,4 @@
-FROM node:22.18.0-alpine3.22@sha256:1b2479dd35a99687d6638f5976fd235e26c5b37e8122f786fcd5fe231d63de5b
+FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 WORKDIR /usr/src/app
 COPY package.json package-lock.json ./
 RUN HUSKY=0 npm ci --omit=dev
