@@ -25,6 +25,24 @@ jobs:
           cache: npm
           cache-dependency-path: .changeset/package-lock.json
       - run: npm ci --prefix .changeset
+      - name: Include unreleased npm changes in the next release
+        shell: bash
+        run: |
+          # Compare from the last version bump so this also works before its Git tag is published.
+          last_release=$(git log --first-parent --diff-merges=first-parent --no-patch \
+            -G '^  "version": ' -1 --format=%H -- package.json)
+          test -n "$last_release"
+          changed=$(git diff --name-only "$last_release" HEAD -- package.json package-lock.json)
+          if [[ -n "$changed" ]]; then
+            set -o noclobber
+            cat > .changeset/indiekit-npm-dependencies.md <<'EOF'
+          ---
+          "indiekit.kevinyank.com": patch
+          ---
+
+          Rebuild the Indiekit image with the updated npm dependencies.
+          EOF
+          fi
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         id: changesets
         with:
