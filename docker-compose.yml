@@ -2,7 +2,7 @@ name: indiekit
 services:
   indiekit:
     container_name: indiekit-app
-    image: ghcr.io/sentience/indiekit.kevinyank.com:1.0.1
+    image: ghcr.io/sentience/indiekit.kevinyank.com:1.0.2
     platform: linux/amd64
     restart: always
     ports:

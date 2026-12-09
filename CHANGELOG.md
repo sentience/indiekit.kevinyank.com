@@ -1,5 +1,11 @@
 # indiekit.kevinyank.com
 
+## 1.0.2
+
+### Patch Changes
+
+- Rebuild the Indiekit image with the updated npm dependencies.
+
 ## 1.0.1
 
 ### Patch Changes
