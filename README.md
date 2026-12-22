@@ -4,8 +4,8 @@
 
 ## Release and deploy the app
 
-1. Review and merge the npm update PR. Dependabot checks the root npm project weekly and groups the related **@indiekit** packages. CI builds and smoke-tests the app and MongoDB using disposable data.
-2. The Changesets workflow includes unreleased changes to **package.json** or **package-lock.json** in a draft release PR. The release PR updates the app version, changelog, and Compose image tag together. For changes to other image inputs, such as **Dockerfile** or **.indiekitrc.json**, add a changeset using `npm ci --prefix .changeset` and `.changeset/node_modules/.bin/changeset`.
+1. Review and merge npm or Node base image updates from Dependabot. CI builds and smoke-tests the app and MongoDB using disposable data.
+2. On **main**, Changesets compares **package.json**, **package-lock.json**, and **Dockerfile** with the last app version bump. Changes to any of these files automatically queue a patch in the draft release PR, including base image digest updates. The release PR updates the app version, changelog, and Compose image tag together. For other image inputs such as **.indiekitrc.json**, add a changeset using `npm ci --prefix .changeset` and `.changeset/node_modules/.bin/changeset`.
 3. Review the release PR and merge it when ready. The workflow needs GitHub's **Allow GitHub Actions to create and approve pull requests** setting. Use **Approve workflows to run** on the PR if prompted.
 4. Wait for **Publish image** to succeed in CI on **main**. That job publishes the exact version referenced by Compose and records the digest. If the GHCR package requires authentication, select a registry credential with package read access in Portainer.
 5. In Portainer, open **indiekit-git** and choose **Pull and redeploy**. Enable **Re-pull image and redeploy**, then select **Update**. Keep GitOps polling disabled. A poll can pick up the new Compose tag before GHCR publication finishes, or apply a MongoDB update before its backup is ready.
