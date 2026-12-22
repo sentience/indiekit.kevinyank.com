@@ -56,7 +56,6 @@ jobs:
           version-script: npm run release:version
           commit-message: Release Indiekit
           pr-title: Release Indiekit
-          pr-draft: create
       - name: Set GHCR release PR description
         if: steps.changesets.outputs.pr-number != ''
         env:
