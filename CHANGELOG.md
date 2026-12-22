@@ -1,5 +1,11 @@
 # indiekit.kevinyank.com
 
+## 1.0.3
+
+### Patch Changes
+
+- Rebuild the Indiekit image with the updated Dockerfile.
+
 ## 1.0.2
 
 ### Patch Changes
